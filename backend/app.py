@@ -159,6 +159,31 @@ def create_app(testing: bool = False) -> Flask:
         clear()
         return jsonify({"message": "History cleared"})
 
+    @app.route("/api/model/status", methods=["GET"])
+    def model_status():
+        from backend.trainer import model_exists
+        return jsonify({"trained": model_exists()})
+
+    @app.route("/api/train", methods=["POST"])
+    def train_start():
+        from backend.trainer import start_training
+        started = start_training()
+        return jsonify({"started": started})
+
+    @app.route("/api/train/status", methods=["GET"])
+    def train_status():
+        from backend.trainer import get_state
+        return jsonify(get_state())
+
+    @app.route("/api/shutdown", methods=["POST"])
+    def shutdown():
+        import threading, os
+        def _stop():
+            import time; time.sleep(0.3)
+            os._exit(0)
+        threading.Thread(target=_stop, daemon=True).start()
+        return jsonify({"message": "Arrêt en cours…"})
+
     return app
 
 
