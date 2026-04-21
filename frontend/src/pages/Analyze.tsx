@@ -178,7 +178,10 @@ export default function Analyze() {
             </div>
           )}
           {error && !loading && (
-            <p className="text-red-400 bg-red-950 border border-red-800 rounded-lg p-4 text-sm">{error}</p>
+            <div className={`rounded-lg p-4 text-sm border ${error.includes('train.py') ? 'bg-yellow-950 border-yellow-800 text-yellow-300' : 'bg-red-950 border-red-800 text-red-400'}`}>
+              <p className="font-semibold mb-1">{error.includes('train.py') ? '⚠️ Modèle non entraîné' : '❌ Erreur'}</p>
+              <p>{error}</p>
+            </div>
           )}
           {result && !loading && <PredictionCard result={result} />}
           {!result && !loading && !error && (

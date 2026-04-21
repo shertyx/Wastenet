@@ -53,7 +53,10 @@ def create_app(testing: bool = False) -> Flask:
         from backend.sorter import sort_item
         from backend.history import add_record
 
-        clf = get_classifier()
+        try:
+            clf = get_classifier()
+        except FileNotFoundError:
+            return jsonify({"error": "Modèle non trouvé. Lance d'abord : python pipeline/train.py"}), 503
         result = clf.predict(img)
         sort_result = sort_item(result["class"])
 
