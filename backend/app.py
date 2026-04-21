@@ -130,8 +130,50 @@ def create_app(testing: bool = False) -> Flask:
     @app.route("/api/stats", methods=["GET"])
     def stats():
         eval_path = os.path.join(RESULTS_DIR, "cnn_evaluation.txt")
+
         if not os.path.exists(eval_path):
-            return jsonify({"error": "Lance d'abord pipeline/evaluate.py"}), 404
+            # Auto-generate if model + val split exist
+            model_path = os.path.join(BASE_DIR, "models", "wastenet.pth")
+            idx_path   = os.path.join(BASE_DIR, "models", "class_to_idx.pth")
+            val_dir    = os.path.join(RESULTS_DIR, "data", "val")
+            if not os.path.exists(model_path) or not os.path.exists(val_dir):
+                return jsonify({"error": "Lance d'abord pipeline/evaluate.py"}), 404
+            try:
+                import torch, torch.nn as nn, torch.nn.functional as F
+                from torchvision import datasets, transforms
+                from torch.utils.data import DataLoader
+                from sklearn.metrics import classification_report as clf_report
+
+                IMG_SIZE, BATCH = 150, 32
+                device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+                val_tf = transforms.Compose([
+                    transforms.Resize((IMG_SIZE, IMG_SIZE)),
+                    transforms.ToTensor(),
+                    transforms.Normalize([0.5]*3, [0.5]*3),
+                ])
+                val_set    = datasets.ImageFolder(val_dir, transform=val_tf)
+                val_loader = DataLoader(val_set, batch_size=BATCH, num_workers=0)
+
+                from backend.model import WasteNet
+                model = WasteNet(len(val_set.classes)).to(device)
+                model.load_state_dict(torch.load(model_path, map_location=device, weights_only=True))
+                model.eval()
+
+                y_true, y_pred = [], []
+                with torch.no_grad():
+                    for imgs, labels in val_loader:
+                        imgs, labels = imgs.to(device), labels.to(device)
+                        y_pred.extend(torch.argmax(model(imgs), 1).cpu().numpy())
+                        y_true.extend(labels.cpu().numpy())
+
+                report_text = clf_report(y_true, y_pred, target_names=val_set.classes, digits=3)
+                os.makedirs(RESULTS_DIR, exist_ok=True)
+                with open(eval_path, "w") as fp:
+                    fp.write(report_text)
+            except Exception as e:
+                return jsonify({"error": f"Évaluation échouée : {e}"}), 500
+
         with open(eval_path, "r") as f:
             report_text = f.read()
         accuracy = None

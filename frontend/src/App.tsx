@@ -10,9 +10,14 @@ export default function App() {
   const [modelTrained, setModelTrained] = useState<boolean | null>(null)
 
   useEffect(() => {
-    axios.get('/api/model/status')
-      .then(r => setModelTrained(r.data.trained))
-      .catch(() => setModelTrained(false))
+    function check() {
+      axios.get('/api/model/status')
+        .then(r => setModelTrained(r.data.trained))
+        .catch(() => setModelTrained(false))
+    }
+    check()
+    const id = window.setInterval(check, 5000)
+    return () => clearInterval(id)
   }, [])
 
   return (
