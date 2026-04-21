@@ -7,7 +7,7 @@ from PIL import Image
 
 
 def _thumbnail_b64(img: Image.Image) -> str:
-    thumb = img.convert("RGB").resize((80, 80), Image.LANCZOS)
+    thumb = img.convert("RGB").resize((80, 80), Image.Resampling.LANCZOS)
     buf = BytesIO()
     thumb.save(buf, format="JPEG", quality=60)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -254,7 +254,7 @@ def create_app(testing: bool = False) -> Flask:
             cam = cam.squeeze().cpu().numpy()
             cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
 
-            cam_pil = Image.fromarray((cam * 255).astype(np.uint8)).resize((150, 150), Image.BILINEAR)
+            cam_pil = Image.fromarray((cam * 255).astype(np.uint8)).resize((150, 150), Image.Resampling.BILINEAR)
             heatmap = mpl_cm.jet(np.array(cam_pil) / 255.0)[:, :, :3]
             heatmap = (heatmap * 255).astype(np.uint8)
 
@@ -286,7 +286,7 @@ def create_app(testing: bool = False) -> Flask:
         if not all_imgs:
             return jsonify({"error": "Aucune image trouvée"}), 404
 
-        img = Image.open(random.choice(all_imgs)).convert("RGB").resize((150, 150), Image.LANCZOS)
+        img = Image.open(random.choice(all_imgs)).convert("RGB").resize((150, 150), Image.Resampling.LANCZOS)
 
         variants = [
             ("Original",           img),
