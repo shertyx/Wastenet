@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash *)",
+      "Bash(cp -r dataclean/. data/clean/)",
+      "Bash(cp -r dataunclean/. data/unclean/)",
+      "Bash(grep -E \"\\\\.pth$\")",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(.venv/Scripts/python -m pytest tests/test_api.py -v)",
+      "Bash(py --version)",
+      "Bash(python -m pytest tests/test_api.py -v)",
+      "Bash(python -m pip install flask flask-cors pytest Pillow --quiet)",
+      "Bash(npm --version)",
+      "Bash(npm create *)",
+      "Bash(npm install *)",
+      "Bash(npx tailwindcss *)",
+      "Bash(npm run *)"
+    ]
+  }
+}
