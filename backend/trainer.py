@@ -191,6 +191,29 @@ def _run_training() -> None:
         from backend import model as model_module
         model_module._classifier = None
 
+        # --- Auto-evaluate on val set ---
+        _log("Évaluation en cours…")
+        try:
+            from sklearn.metrics import classification_report
+            best_model = _WasteNet(n_classes).to(device)
+            best_model.load_state_dict(torch.load(
+                os.path.join(MODELS_DIR, "wastenet.pth"), map_location=device, weights_only=True))
+            best_model.eval()
+            y_true, y_pred = [], []
+            with torch.no_grad():
+                for imgs, labels in val_loader:
+                    imgs, labels = imgs.to(device), labels.to(device)
+                    preds = torch.argmax(best_model(imgs), 1)
+                    y_true.extend(labels.cpu().numpy())
+                    y_pred.extend(preds.cpu().numpy())
+            report = classification_report(y_true, y_pred, target_names=val_set.classes, digits=3)
+            report_path = os.path.join(RESULTS_DIR, "cnn_evaluation.txt")
+            with open(report_path, "w") as fp:
+                fp.write(report)
+            _log("✅ Rapport d'évaluation généré automatiquement.")
+        except Exception as eval_err:
+            _log(f"⚠ Évaluation échouée : {eval_err}")
+
         _update(status="done", message=f"Entraînement terminé ! Meilleure accuracy : {best_acc:.1%}")
         _log(f"✅ Terminé. Modèle sauvegardé dans models/")
 
