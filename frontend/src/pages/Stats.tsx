@@ -226,6 +226,28 @@ export default function Stats() {
           </RadarChart>
         </ResponsiveContainer>
       </div>
+
+      {/* ── Confusion matrix ── */}
+      <ConfusionMatrix />
+    </div>
+  )
+}
+
+function ConfusionMatrix() {
+  const [ok, setOk] = useState<boolean | null>(null)
+  useEffect(() => {
+    fetch('/api/confusion-matrix').then(r => setOk(r.ok)).catch(() => setOk(false))
+  }, [])
+  if (ok === false) return null
+  return (
+    <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
+      <p className="text-gray-500 text-xs uppercase tracking-wider mb-4">Matrice de confusion</p>
+      {ok === null ? (
+        <div className="skeleton h-64 rounded-xl" />
+      ) : (
+        <img src="/api/confusion-matrix" alt="Matrice de confusion"
+          className="w-full max-w-lg mx-auto rounded-xl" />
+      )}
     </div>
   )
 }

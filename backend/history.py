@@ -19,17 +19,14 @@ def _save(records: list) -> None:
         json.dump(records, f, ensure_ascii=False, indent=2)
 
 
-def add_record(filename: str, predicted_class: str, confidence: float,
-               recyclable: bool, weight: float, volume: float) -> dict:
+def add_record(filename: str, predicted_class: str, confidence: float, recyclable: bool) -> dict:
     record = {
         "id": str(uuid.uuid4()),
         "filename": filename,
         "class": predicted_class,
-        "confidence": confidence,
+        "confidence": round(confidence, 4),
         "recyclable": recyclable,
         "final_label": "recyclable" if recyclable else "trash",
-        "weight": weight,
-        "volume": volume,
         "timestamp": datetime.now().isoformat(),
     }
     records = _load()

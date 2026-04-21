@@ -45,8 +45,6 @@ def create_app(testing: bool = False) -> Flask:
                 "all_probs": {"plastic": 0.9, "glass": 0.05, "metal": 0.02, "paper": 0.01, "cardboard": 0.01, "trash": 0.01},
                 "recyclable": True,
                 "final_label": "recyclable",
-                "weight": 45.0,
-                "volume": 320.0,
             })
 
         from backend.model import get_classifier
@@ -65,8 +63,6 @@ def create_app(testing: bool = False) -> Flask:
             predicted_class=result["class"],
             confidence=result["confidence"],
             recyclable=sort_result["recyclable"],
-            weight=sort_result["weight"],
-            volume=sort_result["volume"],
         )
 
         return jsonify({
@@ -77,8 +73,6 @@ def create_app(testing: bool = False) -> Flask:
             "all_probs": result["all_probs"],
             "recyclable": sort_result["recyclable"],
             "final_label": sort_result["final_label"],
-            "weight": sort_result["weight"],
-            "volume": sort_result["volume"],
         })
 
     @app.route("/api/dataset-images", methods=["GET"])
@@ -205,6 +199,22 @@ def create_app(testing: bool = False) -> Flask:
     def model_status():
         from backend.trainer import model_exists
         return jsonify({"trained": model_exists()})
+
+    @app.route("/api/model/meta", methods=["GET"])
+    def model_meta():
+        import json as _json
+        meta_path = os.path.join(BASE_DIR, "models", "training_meta.json")
+        if not os.path.exists(meta_path):
+            return jsonify(None)
+        with open(meta_path, "r") as f:
+            return jsonify(_json.load(f))
+
+    @app.route("/api/confusion-matrix", methods=["GET"])
+    def confusion_matrix_img():
+        img_path = os.path.join(RESULTS_DIR, "cnn_confusion_matrix.png")
+        if not os.path.exists(img_path):
+            return jsonify({"error": "Pas encore générée"}), 404
+        return send_file(img_path, mimetype="image/png")
 
     @app.route("/api/train", methods=["POST"])
     def train_start():

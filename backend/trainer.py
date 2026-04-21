@@ -194,7 +194,7 @@ def _run_training() -> None:
         # --- Auto-evaluate on val set ---
         _log("Évaluation en cours…")
         try:
-            from sklearn.metrics import classification_report
+            from sklearn.metrics import classification_report, confusion_matrix
             best_model = _WasteNet(n_classes).to(device)
             best_model.load_state_dict(torch.load(
                 os.path.join(MODELS_DIR, "wastenet.pth"), map_location=device, weights_only=True))
@@ -206,13 +206,46 @@ def _run_training() -> None:
                     preds = torch.argmax(best_model(imgs), 1)
                     y_true.extend(labels.cpu().numpy())
                     y_pred.extend(preds.cpu().numpy())
+
             report = classification_report(y_true, y_pred, target_names=val_set.classes, digits=3)
-            report_path = os.path.join(RESULTS_DIR, "cnn_evaluation.txt")
-            with open(report_path, "w") as fp:
+            with open(os.path.join(RESULTS_DIR, "cnn_evaluation.txt"), "w") as fp:
                 fp.write(report)
-            _log("✅ Rapport d'évaluation généré automatiquement.")
+
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+            from sklearn.metrics import ConfusionMatrixDisplay
+            cm = confusion_matrix(y_true, y_pred)
+            fig, ax = plt.subplots(figsize=(7, 6))
+            fig.patch.set_facecolor("#111827")
+            ax.set_facecolor("#111827")
+            disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=val_set.classes)
+            disp.plot(ax=ax, cmap="Greens", colorbar=False)
+            ax.set_title("Matrice de confusion", color="white", pad=12, fontsize=13)
+            for label in ax.get_xticklabels() + ax.get_yticklabels():
+                label.set_color("white")
+            ax.xaxis.label.set_color("white")
+            ax.yaxis.label.set_color("white")
+            ax.tick_params(colors="white")
+            for spine in ax.spines.values():
+                spine.set_edgecolor("#374151")
+            plt.tight_layout()
+            plt.savefig(os.path.join(RESULTS_DIR, "cnn_confusion_matrix.png"),
+                        dpi=150, bbox_inches="tight", facecolor="#111827")
+            plt.close(fig)
+            _log("✅ Rapport + matrice de confusion générés.")
         except Exception as eval_err:
             _log(f"⚠ Évaluation échouée : {eval_err}")
+
+        # Save training metadata
+        import json as _json
+        from datetime import datetime
+        with open(os.path.join(MODELS_DIR, "training_meta.json"), "w") as fp:
+            _json.dump({
+                "trained_at": datetime.now().isoformat(),
+                "epochs_run": _state["epoch"],
+                "best_accuracy": round(best_acc, 4),
+            }, fp)
 
         _update(status="done", message=f"Entraînement terminé ! Meilleure accuracy : {best_acc:.1%}")
         _log(f"✅ Terminé. Modèle sauvegardé dans models/")

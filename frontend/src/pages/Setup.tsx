@@ -12,6 +12,9 @@ interface TrainState {
 interface UploadResult {
   success: boolean; classes: Record<string, number>; total: number
 }
+interface ModelMeta {
+  trained_at: string; epochs_run: number; best_accuracy: number
+}
 
 function MetricBox({ label, value, color = '#22c55e' }: { label: string; value: string | null; color?: string }) {
   return (
@@ -60,10 +63,12 @@ function LossChart({ log }: { log: string[] }) {
 export default function Setup() {
   const [ts, setTs]           = useState<TrainState | null>(null)
   const [trained, setTrained] = useState<boolean | null>(null)
+  const [meta, setMeta]       = useState<ModelMeta | null>(null)
   const [zipDrag, setZipDrag] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
   const [uploadError, setUploadError]   = useState<string | null>(null)
+  const [shutdownConfirm, setShutdownConfirm] = useState(false)
   const logRef  = useRef<HTMLDivElement>(null)
   const zipRef  = useRef<HTMLInputElement>(null)
   const pollRef = useRef<number | null>(null)
@@ -78,7 +83,10 @@ export default function Setup() {
     return t
   }
 
-  useEffect(() => { fetchBoth() }, [])
+  useEffect(() => {
+    fetchBoth()
+    axios.get<ModelMeta | null>('/api/model/meta').then(r => setMeta(r.data)).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (ts?.status !== 'training') { if (pollRef.current) clearInterval(pollRef.current); return }
@@ -121,6 +129,13 @@ export default function Setup() {
     window.close()
   }
 
+  // Refresh meta after training completes
+  useEffect(() => {
+    if (ts?.status === 'done') {
+      axios.get<ModelMeta | null>('/api/model/meta').then(r => setMeta(r.data)).catch(() => {})
+    }
+  }, [ts?.status])
+
   const isTraining = ts?.status === 'training'
   const isDone     = ts?.status === 'done'
   const isError    = ts?.status === 'error'
@@ -134,17 +149,33 @@ export default function Setup() {
       </div>
 
       {/* ── Model status ── */}
-      <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5 flex items-center justify-between">
-        <div>
-          <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Modèle WasteNet</p>
-          <p className="font-semibold text-lg">
-            {trained === null ? '…' : trained ? 'Prêt à l\'emploi' : 'Non entraîné'}
-          </p>
-          <p className="text-gray-600 text-xs mt-0.5">{trained ? 'models/wastenet.pth' : 'Lance l\'entraînement ci-dessous'}</p>
+      <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Modèle WasteNet</p>
+            <p className="font-semibold text-lg">
+              {trained === null ? '…' : trained ? 'Prêt à l\'emploi' : 'Non entraîné'}
+            </p>
+            <p className="text-gray-600 text-xs mt-0.5">{trained ? 'models/wastenet.pth' : 'Lance l\'entraînement ci-dessous'}</p>
+          </div>
+          <div className={`w-5 h-5 rounded-full transition-all ${
+            trained === null ? 'bg-gray-700' :
+            trained ? 'bg-green-500 animate-glow' : 'bg-red-500 animate-pulse'}`} />
         </div>
-        <div className={`w-5 h-5 rounded-full transition-all ${
-          trained === null ? 'bg-gray-700' :
-          trained ? 'bg-green-500 animate-glow' : 'bg-red-500 animate-pulse'}`} />
+        {meta && (
+          <div className="grid grid-cols-3 gap-3 pt-4 border-t border-gray-800">
+            {[
+              { label: 'Accuracy', value: `${(meta.best_accuracy * 100).toFixed(1)}%`, color: '#22c55e' },
+              { label: 'Epochs',   value: `${meta.epochs_run}`,                         color: '#94a3b8' },
+              { label: 'Entraîné le', value: new Date(meta.trained_at).toLocaleDateString('fr-FR'), color: '#94a3b8' },
+            ].map(({ label, value, color }) => (
+              <div key={label} className="text-center">
+                <p className="text-gray-600 text-xs uppercase tracking-wider">{label}</p>
+                <p className="font-semibold mt-1" style={{ color }}>{value}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* ── Training ── */}
@@ -293,12 +324,30 @@ export default function Setup() {
       </div>
 
       {/* ── Shutdown ── */}
+      {shutdownConfirm && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+          <div className="bg-gray-900 border border-gray-700 rounded-2xl p-6 w-80 space-y-4 shadow-2xl">
+            <p className="font-semibold text-lg">Arrêter l'application ?</p>
+            <p className="text-gray-400 text-sm">Le serveur Flask sera coupé et l'onglet fermé.</p>
+            <div className="flex gap-3">
+              <button onClick={() => setShutdownConfirm(false)}
+                className="flex-1 py-2 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm font-medium transition-colors">
+                Annuler
+              </button>
+              <button onClick={shutdown}
+                className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-medium transition-colors">
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="rounded-2xl border border-gray-800/60 bg-gray-900/40 p-5 flex items-center justify-between">
         <div>
           <h2 className="font-semibold">Arrêter l'application</h2>
           <p className="text-gray-600 text-sm mt-0.5">Coupe le serveur Flask et ferme l'onglet</p>
         </div>
-        <button onClick={shutdown}
+        <button onClick={() => setShutdownConfirm(true)}
           className="px-5 py-2.5 bg-red-600/80 hover:bg-red-600 text-white rounded-xl font-semibold text-sm transition-all hover:shadow-lg hover:shadow-red-900/30">
           ⏹ Shutdown
         </button>
