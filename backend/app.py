@@ -209,6 +209,7 @@ def create_app(testing: bool = False) -> Flask:
         import torch
         import torch.nn.functional as F
         import numpy as np
+        import traceback as _tb
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.cm as mpl_cm
@@ -231,33 +232,29 @@ def create_app(testing: bool = False) -> Flask:
             clf = get_classifier()
             model, device = clf.model, clf.device
 
-            conv3_out = [None]
+            x = _transform(img).unsqueeze(0).to(device)
 
-            def fwd_hook(m, inp, out):
-                out.retain_grad()
-                conv3_out[0] = out
+            # Split forward manually — no hooks, no retain_grad issues
+            with torch.enable_grad():
+                h = model.pool1(F.relu(model.conv1(x)))
+                h = model.pool2(F.relu(model.conv2(h)))
+                features = F.relu(model.conv3(h))   # [1, 128, H, W]
+                features.retain_grad()
+                logits = model.fc2(F.relu(model.fc1(
+                    model.pool3(features).view(x.size(0), -1)
+                )))
+                model.zero_grad()
+                logits[0, int(logits.argmax(1).item())].backward()
 
-            handle = model.conv3.register_forward_hook(fwd_hook)
-            try:
-                x = _transform(img).unsqueeze(0).to(device)
-                with torch.enable_grad():
-                    model.zero_grad()
-                    logits = model(x)
-                    logits[0, int(logits.argmax(1).item())].backward()
-            finally:
-                handle.remove()
-
-            acts  = conv3_out[0]                   # [1, 128, H, W]
-            grads = conv3_out[0].grad              # [1, 128, H, W] — via retain_grad()
+            grads = features.grad                                    # [1, 128, H, W]
             weights = grads.mean(dim=(2, 3), keepdim=True)
-            cam = F.relu((weights * acts).sum(dim=1, keepdim=True))
-            cam = cam.squeeze().cpu().numpy()
+            cam = F.relu((weights * features).sum(dim=1))           # [1, H, W]
+            cam = cam.squeeze().detach().cpu().numpy()               # [H, W]
             cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
 
-            cam_pil = Image.fromarray((cam * 255).astype(np.uint8)).resize((150, 150), Image.Resampling.BILINEAR)
-            heatmap = mpl_cm.jet(np.array(cam_pil) / 255.0)[:, :, :3]
-            heatmap = (heatmap * 255).astype(np.uint8)
-
+            cam_pil = Image.fromarray((cam * 255).astype(np.uint8)).resize(
+                (150, 150), Image.Resampling.BILINEAR)
+            heatmap = (mpl_cm.jet(np.array(cam_pil) / 255.0)[:, :, :3] * 255).astype(np.uint8)
             orig    = np.array(img.resize((150, 150)))
             overlay = (0.55 * orig + 0.45 * heatmap).clip(0, 255).astype(np.uint8)
 
@@ -269,7 +266,7 @@ def create_app(testing: bool = False) -> Flask:
         except FileNotFoundError:
             return jsonify({"error": "Modèle non trouvé"}), 503
         except Exception as e:
-            return jsonify({"error": str(e)}), 500
+            return jsonify({"error": str(e), "detail": _tb.format_exc()}), 500
 
     @app.route("/api/augmentation-preview", methods=["GET"])
     def augmentation_preview():
