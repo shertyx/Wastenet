@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+data/
+models/
+results/
+history.json
+frontend/node_modules/
+frontend/dist/
+.superpowers/
+*.pth
+*.log
+*.zip
+dataclean/
+dataunclean/
