@@ -175,6 +175,58 @@ def create_app(testing: bool = False) -> Flask:
         from backend.trainer import get_state
         return jsonify(get_state())
 
+    @app.route("/api/dataset/upload", methods=["POST"])
+    def dataset_upload():
+        import zipfile, shutil, tempfile
+        if "file" not in request.files:
+            return jsonify({"error": "Fichier ZIP manquant"}), 400
+        f = request.files["file"]
+        if not f.filename.endswith(".zip"):
+            return jsonify({"error": "Fichier ZIP requis (.zip)"}), 400
+
+        REQUIRED_CLASSES = {"cardboard", "glass", "metal", "paper", "plastic", "trash"}
+        MIN_IMAGES = 50
+        VALID_EXT = {".jpg", ".jpeg", ".png"}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = os.path.join(tmp, "upload.zip")
+            f.save(zip_path)
+            try:
+                with zipfile.ZipFile(zip_path, "r") as z:
+                    z.extractall(tmp)
+            except zipfile.BadZipFile:
+                return jsonify({"error": "Fichier ZIP invalide ou corrompu"}), 400
+
+            # Find the dataset root (may be nested one level)
+            dataset_root = tmp
+            entries = [e for e in os.listdir(tmp) if e != "upload.zip" and not e.startswith("__")]
+            if len(entries) == 1 and os.path.isdir(os.path.join(tmp, entries[0])):
+                candidate = os.path.join(tmp, entries[0])
+                subdirs = [d for d in os.listdir(candidate) if os.path.isdir(os.path.join(candidate, d))]
+                if any(d in REQUIRED_CLASSES for d in subdirs):
+                    dataset_root = candidate
+
+            # Validate class folders and image counts
+            class_counts: dict[str, int] = {}
+            for cls in REQUIRED_CLASSES:
+                cls_path = os.path.join(dataset_root, cls)
+                if not os.path.isdir(cls_path):
+                    return jsonify({"error": f"Dossier manquant : '{cls}'. Structure attendue : un sous-dossier par classe."}), 400
+                imgs = [ff for ff in os.listdir(cls_path) if os.path.splitext(ff)[1].lower() in VALID_EXT]
+                if len(imgs) < MIN_IMAGES:
+                    return jsonify({"error": f"Classe '{cls}' : {len(imgs)} images trouvées, minimum {MIN_IMAGES} requis."}), 400
+                class_counts[cls] = len(imgs)
+
+            # Replace data/clean with the new dataset
+            if os.path.exists(DATA_CLEAN_DIR):
+                shutil.rmtree(DATA_CLEAN_DIR)
+            os.makedirs(DATA_CLEAN_DIR, exist_ok=True)
+            for cls in REQUIRED_CLASSES:
+                shutil.copytree(os.path.join(dataset_root, cls), os.path.join(DATA_CLEAN_DIR, cls))
+
+        total = sum(class_counts.values())
+        return jsonify({"success": True, "classes": class_counts, "total": total})
+
     @app.route("/api/shutdown", methods=["POST"])
     def shutdown():
         import threading, os
