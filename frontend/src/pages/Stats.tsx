@@ -35,21 +35,41 @@ function parseReportRows(report: string): ReportRow[] {
 export default function Stats() {
   const [stats, setStats] = useState<StatsData | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
-  useEffect(() => {
-    axios.get<StatsData>('/api/stats')
-      .then(r => setStats(r.data))
-      .catch(e => setError(e.response?.data?.error ?? 'Erreur'))
-  }, [])
+  async function load() {
+    setRefreshing(true)
+    setError(null)
+    try {
+      const r = await axios.get<StatsData>('/api/stats')
+      setStats(r.data)
+    } catch (e: any) {
+      setError(e.response?.data?.error ?? 'Erreur')
+      setStats(null)
+    } finally { setRefreshing(false) }
+  }
+
+  useEffect(() => { load() }, [])
+
+  const header = (
+    <div className="flex items-center justify-between">
+      <h1 className="text-2xl font-bold">Statistiques</h1>
+      <button onClick={load} disabled={refreshing}
+        className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-gray-800 hover:bg-gray-700 transition-colors disabled:opacity-50">
+        <span className={refreshing ? 'animate-spin' : ''}>↻</span>
+        Actualiser
+      </button>
+    </div>
+  )
 
   if (error) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Statistiques</h1>
+        {header}
         <div className="bg-yellow-950 border border-yellow-800 rounded-xl p-6 text-yellow-300 text-sm">
           <p className="font-semibold mb-1">Évaluation non disponible</p>
           <p>{error}</p>
-          <p className="mt-3 text-yellow-500">Lance d'abord : <code className="bg-yellow-900 px-2 py-0.5 rounded">python pipeline/evaluate.py</code></p>
+          <p className="mt-3 text-yellow-500">Lance l'entraînement depuis <a href="/setup" className="underline">Setup</a> — le rapport sera généré automatiquement.</p>
         </div>
       </div>
     )
@@ -58,7 +78,7 @@ export default function Stats() {
   if (!stats) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Statistiques</h1>
+        {header}
         <p className="text-gray-400 animate-pulse">Chargement…</p>
       </div>
     )
@@ -69,7 +89,7 @@ export default function Stats() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Statistiques du modèle</h1>
+      {header}
 
       {stats.accuracy !== null && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 text-center">
