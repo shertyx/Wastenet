@@ -237,15 +237,25 @@ def _run_training() -> None:
         except Exception as eval_err:
             _log(f"⚠ Évaluation échouée : {eval_err}")
 
-        # Save training metadata
+        # Save training metadata + append to history
         import json as _json
         from datetime import datetime
+        meta = {
+            "trained_at": datetime.now().isoformat(),
+            "epochs_run": _state["epoch"],
+            "best_accuracy": round(best_acc, 4),
+        }
         with open(os.path.join(MODELS_DIR, "training_meta.json"), "w") as fp:
-            _json.dump({
-                "trained_at": datetime.now().isoformat(),
-                "epochs_run": _state["epoch"],
-                "best_accuracy": round(best_acc, 4),
-            }, fp)
+            _json.dump(meta, fp)
+
+        hist_path = os.path.join(MODELS_DIR, "training_history.json")
+        history = []
+        if os.path.exists(hist_path):
+            with open(hist_path, "r") as fp:
+                history = _json.load(fp)
+        history.append({**meta, "run": len(history) + 1})
+        with open(hist_path, "w") as fp:
+            _json.dump(history, fp)
 
         _update(status="done", message=f"Entraînement terminé ! Meilleure accuracy : {best_acc:.1%}")
         _log(f"✅ Terminé. Modèle sauvegardé dans models/")

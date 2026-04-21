@@ -1,8 +1,16 @@
 import os
+import base64
 from io import BytesIO
 from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 from PIL import Image
+
+
+def _thumbnail_b64(img: Image.Image) -> str:
+    thumb = img.convert("RGB").resize((80, 80), Image.LANCZOS)
+    buf = BytesIO()
+    thumb.save(buf, format="JPEG", quality=60)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_CLEAN_DIR = os.path.join(BASE_DIR, "data", "clean")
@@ -63,6 +71,7 @@ def create_app(testing: bool = False) -> Flask:
             predicted_class=result["class"],
             confidence=result["confidence"],
             recyclable=sort_result["recyclable"],
+            thumbnail=_thumbnail_b64(img),
         )
 
         return jsonify({
@@ -194,6 +203,118 @@ def create_app(testing: bool = False) -> Flask:
         from backend.history import clear
         clear()
         return jsonify({"message": "History cleared"})
+
+    @app.route("/api/gradcam", methods=["POST"])
+    def gradcam():
+        import torch
+        import torch.nn.functional as F
+        import numpy as np
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.cm as mpl_cm
+
+        img = None
+        if "file" in request.files:
+            f = request.files["file"]
+            img = Image.open(BytesIO(f.read())).convert("RGB")
+        elif request.is_json and request.json and "path" in request.json:
+            rel = request.json["path"]
+            abs_p = os.path.join(BASE_DIR, rel) if not os.path.isabs(rel) else rel
+            if not os.path.exists(abs_p):
+                return jsonify({"error": "File not found"}), 404
+            img = Image.open(abs_p).convert("RGB")
+        else:
+            return jsonify({"error": "Provide a file or path"}), 400
+
+        try:
+            from backend.model import get_classifier, _transform
+            clf = get_classifier()
+            model, device = clf.model, clf.device
+
+            activations, gradients = [None], [None]
+
+            def fwd_hook(m, inp, out): activations[0] = out
+            def bwd_hook(m, gin, gout): gradients[0] = gout[0]
+
+            fh = model.conv3.register_forward_hook(fwd_hook)
+            bh = model.conv3.register_full_backward_hook(bwd_hook)
+            try:
+                x = _transform(img).unsqueeze(0).to(device)
+                with torch.enable_grad():
+                    model.zero_grad()
+                    logits = model(x)
+                    logits[0, logits.argmax(1).item()].backward()
+            finally:
+                fh.remove(); bh.remove()
+
+            acts  = activations[0].detach()           # [1, C, H, W]
+            grads = gradients[0].detach()             # [1, C, H, W]
+            weights = grads.mean(dim=(2, 3), keepdim=True)
+            cam = F.relu((weights * acts).sum(dim=1, keepdim=True))
+            cam = cam.squeeze().cpu().numpy()
+            cam = (cam - cam.min()) / (cam.max() - cam.min() + 1e-8)
+
+            cam_pil = Image.fromarray((cam * 255).astype(np.uint8)).resize((150, 150), Image.BILINEAR)
+            heatmap = mpl_cm.jet(np.array(cam_pil) / 255.0)[:, :, :3]
+            heatmap = (heatmap * 255).astype(np.uint8)
+
+            orig    = np.array(img.resize((150, 150)))
+            overlay = (0.55 * orig + 0.45 * heatmap).clip(0, 255).astype(np.uint8)
+
+            buf = BytesIO()
+            Image.fromarray(overlay).save(buf, format="PNG")
+            buf.seek(0)
+            return send_file(buf, mimetype="image/png")
+
+        except FileNotFoundError:
+            return jsonify({"error": "Modèle non trouvé"}), 503
+        except Exception as e:
+            return jsonify({"error": str(e)}), 500
+
+    @app.route("/api/augmentation-preview", methods=["GET"])
+    def augmentation_preview():
+        import random
+        from torchvision.transforms import functional as TF
+
+        all_imgs = []
+        for cls in os.listdir(DATA_CLEAN_DIR):
+            cls_p = os.path.join(DATA_CLEAN_DIR, cls)
+            if os.path.isdir(cls_p):
+                for f in os.listdir(cls_p):
+                    if f.lower().endswith((".jpg", ".jpeg", ".png")):
+                        all_imgs.append(os.path.join(cls_p, f))
+        if not all_imgs:
+            return jsonify({"error": "Aucune image trouvée"}), 404
+
+        img = Image.open(random.choice(all_imgs)).convert("RGB").resize((150, 150), Image.LANCZOS)
+
+        variants = [
+            ("Original",           img),
+            ("Flip horizontal",    TF.hflip(img)),
+            ("Rotation +15°",      TF.rotate(img, 15)),
+            ("Rotation −15°",      TF.rotate(img, -15)),
+            ("Crop centré",        TF.resize(TF.center_crop(img, (120, 120)), (150, 150))),
+            ("Mixte",              TF.hflip(TF.rotate(img, 10))),
+        ]
+
+        results = []
+        for label, pil in variants:
+            buf = BytesIO()
+            pil.save(buf, format="JPEG", quality=85)
+            results.append({
+                "label": label,
+                "image": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+            })
+        return jsonify(results)
+
+    @app.route("/api/training-history", methods=["GET"])
+    def training_history():
+        import json as _json
+        hist_path = os.path.join(BASE_DIR, "models", "training_history.json")
+        if not os.path.exists(hist_path):
+            return jsonify([])
+        with open(hist_path, "r") as f:
+            return jsonify(_json.load(f))
 
     @app.route("/api/model/status", methods=["GET"])
     def model_status():

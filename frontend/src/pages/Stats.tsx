@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer,
@@ -92,9 +92,39 @@ function ClassCard({ row }: { row: Row }) {
 }
 
 export default function Stats() {
-  const [stats, setStats] = useState<StatsData | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [stats, setStats]     = useState<StatsData | null>(null)
+  const [error, setError]     = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [exporting, setExporting]   = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+
+  async function exportPDF() {
+    if (!contentRef.current) return
+    setExporting(true)
+    try {
+      const { default: jsPDF }       = await import('jspdf')
+      const { default: html2canvas } = await import('html2canvas')
+      const canvas = await html2canvas(contentRef.current, {
+        backgroundColor: '#030712', scale: 2, useCORS: true, logging: false,
+      })
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+      const w   = pdf.internal.pageSize.getWidth()
+      const h   = (canvas.height * w) / canvas.width
+      const pageH = pdf.internal.pageSize.getHeight()
+      let y = 0
+      while (y < h) {
+        if (y > 0) pdf.addPage()
+        const srcY = (y / h) * canvas.height
+        const sliceH = Math.min((pageH / h) * canvas.height, canvas.height - srcY)
+        const sliceCanvas = document.createElement('canvas')
+        sliceCanvas.width = canvas.width; sliceCanvas.height = sliceH
+        sliceCanvas.getContext('2d')!.drawImage(canvas, 0, srcY, canvas.width, sliceH, 0, 0, canvas.width, sliceH)
+        pdf.addImage(sliceCanvas.toDataURL('image/png'), 'PNG', 0, 0, w, (sliceH * w) / canvas.width)
+        y += pageH
+      }
+      pdf.save(`wastenet-rapport-${new Date().toISOString().slice(0, 10)}.pdf`)
+    } finally { setExporting(false) }
+  }
 
   async function load() {
     setRefreshing(true); setError(null)
@@ -114,11 +144,20 @@ export default function Stats() {
         <h1 className="text-3xl font-bold tracking-tight">Statistiques</h1>
         <p className="text-gray-500 text-sm mt-1">Performance du modèle WasteNet</p>
       </div>
-      <button onClick={load} disabled={refreshing}
-        className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-gray-800 hover:bg-gray-700 transition-colors disabled:opacity-50">
-        <span className={refreshing ? 'animate-spin inline-block' : ''}>↻</span>
-        Actualiser
-      </button>
+      <div className="flex gap-2">
+        {stats && (
+          <button onClick={exportPDF} disabled={exporting}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-gray-800 hover:bg-gray-700 transition-colors disabled:opacity-50">
+            {exporting ? <span className="w-3 h-3 border border-gray-400/30 border-t-gray-300 rounded-full animate-spin" /> : '📥'}
+            {exporting ? 'Export…' : 'PDF'}
+          </button>
+        )}
+        <button onClick={load} disabled={refreshing}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-gray-800 hover:bg-gray-700 transition-colors disabled:opacity-50">
+          <span className={refreshing ? 'animate-spin inline-block' : ''}>↻</span>
+          Actualiser
+        </button>
+      </div>
     </div>
   )
 
@@ -162,6 +201,7 @@ export default function Stats() {
   return (
     <div className="space-y-8">
       {header}
+      <div ref={contentRef} className="space-y-8">
 
       {/* ── KPI row ── */}
       <div className="grid grid-cols-3 gap-4">
@@ -229,6 +269,7 @@ export default function Stats() {
 
       {/* ── Confusion matrix ── */}
       <ConfusionMatrix />
+      </div>
     </div>
   )
 }

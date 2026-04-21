@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import axios from 'axios'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
+
+interface TrainRun { run: number; best_accuracy: number; epochs_run: number; trained_at: string }
+interface AugPreview { label: string; image: string }
 
 interface TrainState {
   status: 'idle' | 'training' | 'done' | 'error'
@@ -64,6 +68,10 @@ export default function Setup() {
   const [ts, setTs]           = useState<TrainState | null>(null)
   const [trained, setTrained] = useState<boolean | null>(null)
   const [meta, setMeta]       = useState<ModelMeta | null>(null)
+  const [runHistory, setRunHistory]   = useState<TrainRun[]>([])
+  const [augPreviews, setAugPreviews] = useState<AugPreview[]>([])
+  const [augLoading, setAugLoading]   = useState(false)
+  const [showAug, setShowAug]         = useState(false)
   const [zipDrag, setZipDrag] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null)
@@ -86,6 +94,7 @@ export default function Setup() {
   useEffect(() => {
     fetchBoth()
     axios.get<ModelMeta | null>('/api/model/meta').then(r => setMeta(r.data)).catch(() => {})
+    axios.get<TrainRun[]>('/api/training-history').then(r => setRunHistory(r.data)).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -129,12 +138,20 @@ export default function Setup() {
     window.close()
   }
 
-  // Refresh meta after training completes
   useEffect(() => {
     if (ts?.status === 'done') {
       axios.get<ModelMeta | null>('/api/model/meta').then(r => setMeta(r.data)).catch(() => {})
+      axios.get<TrainRun[]>('/api/training-history').then(r => setRunHistory(r.data)).catch(() => {})
     }
   }, [ts?.status])
+
+  async function loadAugPreviews() {
+    setAugLoading(true); setShowAug(true)
+    try {
+      const { data } = await axios.get<AugPreview[]>('/api/augmentation-preview')
+      setAugPreviews(data)
+    } finally { setAugLoading(false) }
+  }
 
   const isTraining = ts?.status === 'training'
   const isDone     = ts?.status === 'done'
@@ -177,6 +194,29 @@ export default function Setup() {
           </div>
         )}
       </div>
+
+      {/* ── Run history chart ── */}
+      {runHistory.length > 1 && (
+        <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
+          <p className="text-gray-500 text-xs uppercase tracking-wider mb-4">Progression des entraînements</p>
+          <ResponsiveContainer width="100%" height={160}>
+            <LineChart data={runHistory} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
+              <XAxis dataKey="run" label={{ value: 'Run', position: 'insideBottomRight', offset: -4, fill: '#6b7280', fontSize: 11 }}
+                tick={{ fill: '#6b7280', fontSize: 11 }} />
+              <YAxis domain={[0, 1]} tickFormatter={v => `${(v * 100).toFixed(0)}%`}
+                tick={{ fill: '#6b7280', fontSize: 11 }} />
+              <Tooltip
+                contentStyle={{ background: '#111827', border: '1px solid #1f2937', borderRadius: 12 }}
+                formatter={(v: any) => `${(v * 100).toFixed(1)}%`}
+                labelFormatter={v => `Run ${v}`}
+              />
+              <Line type="monotone" dataKey="best_accuracy" stroke="#22c55e" strokeWidth={2}
+                dot={{ fill: '#22c55e', r: 4 }} name="Accuracy" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
 
       {/* ── Training ── */}
       <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5 space-y-5">
@@ -250,6 +290,37 @@ export default function Setup() {
               </div>
             )}
           </>
+        )}
+      </div>
+
+      {/* ── Augmentation preview ── */}
+      <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold text-lg">Augmentations</h2>
+            <p className="text-gray-500 text-sm mt-0.5">Transformations appliquées pendant l'entraînement</p>
+          </div>
+          <button onClick={showAug ? () => setShowAug(false) : loadAugPreviews}
+            disabled={augLoading}
+            className="px-4 py-2 rounded-xl text-sm font-medium bg-gray-800 hover:bg-gray-700 transition-colors disabled:opacity-50 flex items-center gap-2">
+            {augLoading && <span className="w-3 h-3 border border-gray-400/30 border-t-gray-300 rounded-full animate-spin" />}
+            {showAug ? 'Masquer' : 'Voir un exemple'}
+          </button>
+        </div>
+        {showAug && !augLoading && augPreviews.length > 0 && (
+          <div className="grid grid-cols-3 gap-3 animate-fade-in">
+            {augPreviews.map(({ label, image }) => (
+              <div key={label} className="space-y-1.5">
+                <img src={image} alt={label} className="w-full aspect-square object-cover rounded-xl border border-gray-700" />
+                <p className="text-gray-500 text-xs text-center">{label}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {showAug && augLoading && (
+          <div className="grid grid-cols-3 gap-3">
+            {[...Array(6)].map((_, i) => <div key={i} className="aspect-square skeleton rounded-xl" />)}
+          </div>
         )}
       </div>
 
