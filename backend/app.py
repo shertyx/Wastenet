@@ -231,24 +231,24 @@ def create_app(testing: bool = False) -> Flask:
             clf = get_classifier()
             model, device = clf.model, clf.device
 
-            activations, gradients = [None], [None]
+            conv3_out = [None]
 
-            def fwd_hook(m, inp, out): activations[0] = out
-            def bwd_hook(m, gin, gout): gradients[0] = gout[0]
+            def fwd_hook(m, inp, out):
+                out.retain_grad()
+                conv3_out[0] = out
 
-            fh = model.conv3.register_forward_hook(fwd_hook)
-            bh = model.conv3.register_full_backward_hook(bwd_hook)
+            handle = model.conv3.register_forward_hook(fwd_hook)
             try:
                 x = _transform(img).unsqueeze(0).to(device)
                 with torch.enable_grad():
                     model.zero_grad()
                     logits = model(x)
-                    logits[0, logits.argmax(1).item()].backward()
+                    logits[0, int(logits.argmax(1).item())].backward()
             finally:
-                fh.remove(); bh.remove()
+                handle.remove()
 
-            acts  = activations[0].detach()           # [1, C, H, W]
-            grads = gradients[0].detach()             # [1, C, H, W]
+            acts  = conv3_out[0]                   # [1, 128, H, W]
+            grads = conv3_out[0].grad              # [1, 128, H, W] — via retain_grad()
             weights = grads.mean(dim=(2, 3), keepdim=True)
             cam = F.relu((weights * acts).sum(dim=1, keepdim=True))
             cam = cam.squeeze().cpu().numpy()
