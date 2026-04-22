@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import axios from 'axios'
 import Ring from '../components/Ring'
+import TT from '../components/Tooltip'
 
 interface DatasetItem  { path: string; filename: string; folder: string; dataset: string }
 interface DatasetImages { clean: DatasetItem[]; unclean: DatasetItem[] }
@@ -80,7 +81,10 @@ function ResultCard({ result, preview, gradcamPayload }:
           <p className="text-2xl font-bold capitalize mt-0.5 tracking-tight">{result.class}</p>
           <p className="text-gray-500 text-xs mt-0.5 truncate max-w-40">{result.filename}</p>
         </div>
-        <Ring value={result.confidence} size={80} />
+        <div className="flex flex-col items-center gap-1">
+          <Ring value={result.confidence} size={80} />
+          <TT text="Niveau de certitude du modèle. 90%+ = très confiant. En dessous de 60%, la prédiction peut être moins fiable." />
+        </div>
       </div>
 
       {/* Image / GradCAM toggle */}
@@ -92,6 +96,9 @@ function ResultCard({ result, preview, gradcamPayload }:
               <img src={gcSrc} alt="GradCAM" className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${showGc ? 'opacity-100' : 'opacity-0'}`} />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-gray-900/60 to-transparent pointer-events-none" />
+          </div>
+          <div className="absolute bottom-2 left-2 z-10">
+            <TT text="GradCAM montre les zones de l'image les plus décisives pour la prédiction. Rouge/chaud = zone très influente, bleu/froid = peu important. Permet de vérifier que le modèle regarde les bonnes parties de l'image." />
           </div>
           <button onClick={loadGradCam}
             className={`absolute bottom-2 right-2 flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all backdrop-blur-sm
@@ -106,7 +113,7 @@ function ResultCard({ result, preview, gradcamPayload }:
       )}
 
       <div className="p-5 space-y-3">
-        <p className="text-gray-600 text-xs uppercase tracking-wider">Probabilités</p>
+        <p className="text-gray-600 text-xs uppercase tracking-wider flex items-center gap-1">Probabilités<TT text="Pour chaque image, le modèle calcule un score entre 0 et 100% pour chaque catégorie. La classe avec le score le plus élevé est la prédiction retenue." /></p>
         {Object.entries(result.all_probs)
           .sort(([, a], [, b]) => b - a)
           .map(([cls, p]) => <Bar key={cls} label={cls} val={p} top={cls === result.class} />)}

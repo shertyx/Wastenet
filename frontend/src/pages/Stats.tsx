@@ -4,6 +4,18 @@ import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
 } from 'recharts'
+import TT from '../components/Tooltip'
+
+const TIPS = {
+  accuracy:   "Pourcentage d'images correctement classées sur l'ensemble de validation. Ex : 85% = 85 images sur 100 bien identifiées.",
+  macroF1:    "Moyenne du F1-Score de chaque classe sans tenir compte du nombre d'images. Idéal pour détecter si le modèle est mauvais sur une classe spécifique.",
+  weightedF1: "Moyenne du F1-Score pondérée par le nombre d'images de chaque classe. Reflète mieux les performances globales sur des datasets déséquilibrés.",
+  precision:  "Sur toutes les fois où le modèle a dit 'c'est du plastique', combien de fois avait-il raison ? Précision élevée = peu de fausses alarmes.",
+  recall:     "Sur toutes les images qui SONT du plastique, combien le modèle en a-t-il trouvé ? Rappel élevé = peu d'oublis.",
+  f1:         "Équilibre entre Précision et Rappel. C'est la métrique principale : un F1 de 1.0 est parfait, 0.0 est catastrophique.",
+  confusion:  "Chaque cellule montre combien d'images d'une classe ont été prédites comme une autre. La diagonale = bonnes prédictions. Plus c'est vert sur la diagonale, mieux c'est.",
+  radar:      "Vue d'ensemble des 3 métriques pour chaque classe. Une forme pleine et régulière = le modèle est bon partout.",
+}
 
 const CLASS_COLOR: Record<string, string> = {
   cardboard: '#d97706', glass: '#3b82f6', metal: '#9ca3af',
@@ -71,8 +83,9 @@ function ClassCard({ row }: { row: Row }) {
       <div className="w-full h-0.5 rounded-full" style={{ backgroundColor: color + '40' }} />
       <div className="space-y-2">
         {(['precision', 'recall', 'f1'] as const).map(k => (
-          <div key={k} className="flex items-center gap-2">
-            <span className="text-gray-500 text-xs w-16 capitalize">{k === 'f1' ? 'F1-Score' : k}</span>
+          <div key={k} className="flex items-center gap-1.5">
+            <span className="text-gray-500 text-xs capitalize shrink-0">{k === 'f1' ? 'F1-Score' : k}</span>
+            <TT text={TIPS[k]} />
             <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
               <div className="h-full rounded-full transition-all duration-700"
                 style={{
@@ -206,12 +219,12 @@ export default function Stats() {
       {/* ── KPI row ── */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { label: 'Accuracy', value: stats.accuracy, color: '#22c55e' },
-          { label: 'Macro F1', value: macroF1,        color: '#3b82f6' },
-          { label: 'Weighted F1', value: weightedF1,  color: '#f59e0b' },
-        ].map(({ label, value, color }) => (
+          { label: 'Accuracy', value: stats.accuracy, color: '#22c55e', tip: TIPS.accuracy },
+          { label: 'Macro F1', value: macroF1,        color: '#3b82f6', tip: TIPS.macroF1 },
+          { label: 'Weighted F1', value: weightedF1,  color: '#f59e0b', tip: TIPS.weightedF1 },
+        ].map(({ label, value, color, tip }) => (
           <div key={label} className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5 text-center">
-            <p className="text-gray-500 text-xs uppercase tracking-wider mb-2">{label}</p>
+            <p className="text-gray-500 text-xs uppercase tracking-wider mb-2 flex items-center justify-center gap-1">{label}<TT text={tip} /></p>
             <p className="text-4xl font-bold" style={{ color }}>
               {value !== null ? `${(value * 100).toFixed(1)}%` : '—'}
             </p>
@@ -229,7 +242,7 @@ export default function Stats() {
 
       {/* ── Grouped bar chart ── */}
       <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
-        <p className="text-gray-500 text-xs uppercase tracking-wider mb-4">Précision / Rappel / F1 par classe</p>
+        <p className="text-gray-500 text-xs uppercase tracking-wider mb-4 flex items-center gap-1">Précision / Rappel / F1 par classe<TT text="Comparaison des 3 métriques pour chaque classe de déchet. La Précision mesure les fausses alarmes, le Rappel mesure les oublis, le F1 équilibre les deux." /></p>
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={barData} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
@@ -250,7 +263,7 @@ export default function Stats() {
 
       {/* ── Radar chart ── */}
       <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
-        <p className="text-gray-500 text-xs uppercase tracking-wider mb-4">Radar F1 par classe</p>
+        <p className="text-gray-500 text-xs uppercase tracking-wider mb-4 flex items-center gap-1">Radar F1 par classe<TT text={TIPS.radar} /></p>
         <ResponsiveContainer width="100%" height={300}>
           <RadarChart data={radarData}>
             <PolarGrid stroke="#1f2937" />
@@ -282,7 +295,7 @@ function ConfusionMatrix() {
   if (ok === false) return null
   return (
     <div className="rounded-2xl border border-gray-800 bg-gray-900/60 p-5">
-      <p className="text-gray-500 text-xs uppercase tracking-wider mb-4">Matrice de confusion</p>
+      <p className="text-gray-500 text-xs uppercase tracking-wider mb-4 flex items-center gap-1">Matrice de confusion<TT text={TIPS.confusion} /></p>
       {ok === null ? (
         <div className="skeleton h-64 rounded-xl" />
       ) : (
