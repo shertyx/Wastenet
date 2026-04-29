@@ -22,9 +22,10 @@ RUN grep -vE "^torch" requirements.txt | pip install --no-cache-dir -r /dev/stdi
 COPY backend/ ./backend/
 COPY pipeline/ ./pipeline/
 COPY models/ ./models/
+COPY results/ ./results/
 COPY --from=frontend /app/frontend/dist ./frontend/dist
 
-RUN mkdir -p data/clean data/unclean results
+RUN mkdir -p data/clean data/unclean
 
 EXPOSE 7860
 ENV PYTHONUNBUFFERED=1

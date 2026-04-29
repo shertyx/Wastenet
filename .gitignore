@@ -2,7 +2,9 @@
 __pycache__/
 *.pyc
 data/
-results/
+results/*
+!results/cnn_evaluation.txt
+!results/cnn_confusion_matrix.png
 history.json
 frontend/node_modules/
 frontend/dist/
