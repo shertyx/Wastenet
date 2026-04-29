@@ -16,7 +16,8 @@ RUN pip install --no-cache-dir \
     --index-url https://download.pytorch.org/whl/cpu
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install non-torch deps only — torch/torchvision already installed CPU-only above
+RUN grep -vE "^torch" requirements.txt | pip install --no-cache-dir -r /dev/stdin
 
 COPY backend/ ./backend/
 COPY pipeline/ ./pipeline/

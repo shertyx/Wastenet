@@ -58,7 +58,45 @@ sorted waste/
 
 ---
 
-## Installation
+## Docker
+
+### Lancement rapide (recommandé)
+
+```bash
+docker compose up --build
+```
+
+L'app est disponible sur [http://localhost:7860](http://localhost:7860).
+
+Les dossiers `models/`, `data/` et `results/` sont montés en volume — les poids entraînés et le dataset persistent entre les redémarrages.
+
+> **Première utilisation** : aucun modèle n'est inclus. Aller dans l'onglet **Setup**, uploader un dataset ZIP, puis lancer l'entraînement. Les poids sont sauvegardés dans `models/` sur la machine hôte.
+
+### Build seul
+
+```bash
+docker build -t wastenet .
+docker run -p 7860:7860 \
+  -v $(pwd)/models:/app/models \
+  -v $(pwd)/data:/app/data \
+  -v $(pwd)/results:/app/results \
+  wastenet
+```
+
+### Déploiement Hugging Face Spaces
+
+Le `Dockerfile` est configuré pour Hugging Face Spaces (port 7860). Pousser le dépôt directement sur un Space de type **Docker** — HF Spaces construit et démarre l'image automatiquement.
+
+```bash
+git remote add space https://huggingface.co/spaces/<username>/<space-name>
+git push space feat/deploy:main
+```
+
+> Les poids du modèle (`models/*.pth`) ne sont pas versionnés dans git. Sur HF Spaces, uploader les fichiers `.pth` via l'interface web du Space, ou passer par l'onglet **Setup** pour ré-entraîner directement sur le Space.
+
+---
+
+## Installation locale
 
 ### Prérequis
 

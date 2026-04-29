@@ -1,0 +1,35 @@
+# Python
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.venv/
+*.egg-info/
+
+# Node
+frontend/node_modules/
+frontend/.vite/
+
+# Data & model weights (mount via volumes or copy manually)
+data/
+results/
+models/*.pth
+history.json
+
+# Git
+.git/
+.gitignore
+
+# Docs / misc
+docs/
+*.md
+*.log
+*.zip
+*.bat
+
+# Tests
+tests/
+
+# IDE
+.vscode/
+.idea/
+.superpowers/

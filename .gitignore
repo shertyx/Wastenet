@@ -2,7 +2,7 @@
 __pycache__/
 *.pyc
 data/
-models/
+models/*.pth
 results/
 history.json
 frontend/node_modules/
