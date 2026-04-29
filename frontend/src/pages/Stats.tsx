@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts'
 import TT from '../components/Tooltip'
 
@@ -54,19 +54,6 @@ function parseSummary(report: string) {
   return { macroF1, weightedF1 }
 }
 
-function MiniBar({ value, color }: { value: number; color: string }) {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all duration-700"
-          style={{ width: `${value * 100}%`, backgroundColor: color }} />
-      </div>
-      <span className="text-xs w-10 text-right font-mono" style={{ color }}>
-        {(value * 100).toFixed(1)}%
-      </span>
-    </div>
-  )
-}
 
 function ClassCard({ row }: { row: Row }) {
   const color = CLASS_COLOR[row.cls] ?? '#22c55e'

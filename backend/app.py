@@ -1,7 +1,7 @@
 import os
 import base64
 from io import BytesIO
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
 from PIL import Image
 
@@ -405,6 +405,16 @@ def create_app(testing: bool = False) -> Flask:
             os._exit(0)
         threading.Thread(target=_stop, daemon=True).start()
         return jsonify({"message": "Arrêt en cours…"})
+
+    frontend_dist = os.path.join(BASE_DIR, "frontend", "dist")
+    if os.path.exists(frontend_dist):
+        @app.route("/", defaults={"path": ""})
+        @app.route("/<path:path>")
+        def serve_spa(path):
+            full = os.path.join(frontend_dist, path)
+            if path and os.path.exists(full):
+                return send_from_directory(frontend_dist, path)
+            return send_from_directory(frontend_dist, "index.html")
 
     return app
 
