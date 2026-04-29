@@ -7,145 +7,102 @@ sdk: docker
 pinned: false
 ---
 
-# Sorted Waste — Tri intelligent des déchets par IA
+<div align="center">
 
-Application web de classification automatique de déchets par réseau de neurones convolutif (CNN), avec interface React et API Flask.
+# ♻️ SortedWaste
+
+**Classification automatique de déchets par réseau de neurones convolutif**
+
+[![Live Demo](https://img.shields.io/badge/🤗%20Hugging%20Face-Live%20Demo-yellow)](https://huggingface.co/spaces/Foulix/wastenet)
+![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.3-ee4c2c?logo=pytorch)
+![React](https://img.shields.io/badge/React-19-61dafb?logo=react)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ed?logo=docker)
+
+</div>
+
+---
+
+## Présentation
+
+SortedWaste est une application web complète de tri des déchets par IA. Elle classe automatiquement une image de déchet parmi 6 catégories et indique si l'objet est recyclable, avec une visualisation GradCAM des zones déterminantes pour la décision.
+
+Le modèle **WasteNet** est un CNN entraîné from scratch sur ~12 000 images, atteignant **82.7% de précision** sur 6 classes.
 
 ---
 
 ## Fonctionnalités
 
-- **Classification d'image** : détecte la catégorie d'un déchet parmi 6 classes (carton, verre, métal, papier, plastique, ordures)
-- **Tri automatique** : indique si le déchet est recyclable ou non
-- **GradCAM** : visualisation des zones de l'image qui ont influencé la prédiction
-- **Entraînement intégré** : lancer un entraînement depuis l'interface sans ligne de commande
-- **Upload de dataset** : remplacer les données d'entraînement via un fichier ZIP
-- **Prévisualisation des augmentations** : affiche les transformations appliquées pendant l'entraînement
-- **Historique des prédictions** : journal des images classifiées avec vignettes et scores
-- **Statistiques du modèle** : rapport de classification et matrice de confusion
-- **Export CSV / PDF** : export de l'historique des prédictions
+| | Fonctionnalité |
+|---|---|
+| 🔍 | **Classification** — 6 classes, score de confiance, recyclable ou non |
+| 🌡️ | **GradCAM** — carte de chaleur des zones influentes |
+| 📊 | **Statistiques** — rapport de classification, précision/rappel/F1 par classe |
+| 🕓 | **Historique** — journal des prédictions avec vignettes |
+| 📤 | **Export** — téléchargement CSV ou PDF de l'historique |
+| ⚡ | **Batch** — analyse de plusieurs images en une fois |
+| 🏋️ | **Entraînement intégré** — lancer un entraînement depuis l'interface |
+| 📦 | **Upload dataset** — remplacer le dataset via un ZIP |
+
+---
+
+## Performances du modèle
+
+| Classe | Précision | Rappel | F1 |
+|--------|-----------|--------|-----|
+| Cardboard | 0.904 | 0.883 | 0.894 |
+| Glass | 0.817 | 0.871 | 0.843 |
+| Metal | 0.837 | 0.732 | 0.781 |
+| Paper | 0.883 | 0.830 | 0.856 |
+| Plastic | 0.780 | 0.813 | 0.796 |
+| Trash | 0.703 | 0.723 | 0.713 |
+| **Global** | **0.829** | **0.827** | **0.828** |
 
 ---
 
 ## Stack technique
 
-| Côté | Technologie |
+| Côté | Technologies |
 |------|-------------|
-| Backend | Python, Flask, PyTorch, torchvision, scikit-learn, Pillow |
+| Backend | Python 3.11, Flask, PyTorch 2.3 (CPU), torchvision, scikit-learn, Pillow |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, Recharts |
-| Modèle | WasteNet — CNN custom (3 couches conv + 2 FC) |
+| Modèle | WasteNet — CNN custom (3 couches conv + 2 FC, 150×150px) |
+| Déploiement | Docker, Hugging Face Spaces |
 
 ---
 
-## Structure du projet
+## Lancement rapide
 
-```
-sorted waste/
-├── backend/          # API Flask
-│   ├── app.py        # Routes REST
-│   ├── model.py      # WasteNet + Classifier
-│   ├── sorter.py     # Logique recyclable/non recyclable
-│   ├── trainer.py    # Entraînement en arrière-plan
-│   └── history.py    # Persistance de l'historique
-├── frontend/         # Interface React
-│   └── src/
-│       ├── pages/    # Analyze, Stats, History, Setup
-│       └── components/
-├── pipeline/         # Scripts standalone
-│   ├── train.py      # Entraînement depuis la CLI
-│   ├── evaluate.py   # Évaluation + matrice de confusion
-│   └── run_pipeline.py
-├── models/           # Poids entraînés (wastenet.pth)
-├── data/
-│   ├── clean/        # Dataset nettoyé (6 sous-dossiers)
-│   └── unclean/      # Dataset brut original
-├── results/          # Splits train/val, métriques, graphes
-├── tests/            # Tests pytest
-├── requirements.txt
-└── start.bat         # Lancement rapide (Windows)
-```
+### Hugging Face Spaces
 
----
+L'application est déployée et accessible directement :
+👉 **[huggingface.co/spaces/Foulix/wastenet](https://huggingface.co/spaces/Foulix/wastenet)**
 
-## Docker
-
-### Lancement rapide (recommandé)
+### Docker (local)
 
 ```bash
+git clone https://github.com/shertyx/Wastenet.git
+cd Wastenet
 docker compose up --build
 ```
 
-L'app est disponible sur [http://localhost:7860](http://localhost:7860).
+Accessible sur [http://localhost:7860](http://localhost:7860). Les dossiers `models/`, `data/` et `results/` sont montés en volume et persistent entre les redémarrages.
 
-Les dossiers `models/`, `data/` et `results/` sont montés en volume — les poids entraînés et le dataset persistent entre les redémarrages.
+### Manuel (local)
 
-> **Première utilisation** : aucun modèle n'est inclus. Aller dans l'onglet **Setup**, uploader un dataset ZIP, puis lancer l'entraînement. Les poids sont sauvegardés dans `models/` sur la machine hôte.
-
-### Build seul
-
-```bash
-docker build -t wastenet .
-docker run -p 7860:7860 \
-  -v $(pwd)/models:/app/models \
-  -v $(pwd)/data:/app/data \
-  -v $(pwd)/results:/app/results \
-  wastenet
-```
-
-### Déploiement Hugging Face Spaces
-
-Le `Dockerfile` est configuré pour Hugging Face Spaces (port 7860). Pousser le dépôt directement sur un Space de type **Docker** — HF Spaces construit et démarre l'image automatiquement.
-
-```bash
-git remote add space https://huggingface.co/spaces/<username>/<space-name>
-git push space feat/deploy:main
-```
-
-> Les poids du modèle (`models/*.pth`) ne sont pas versionnés dans git. Sur HF Spaces, uploader les fichiers `.pth` via l'interface web du Space, ou passer par l'onglet **Setup** pour ré-entraîner directement sur le Space.
-
----
-
-## Installation locale
-
-### Prérequis
-
-- Python 3.10+
-- Node.js 18+
-- (Optionnel) GPU CUDA pour l'entraînement
-
-### Backend
-
+**Backend**
 ```bash
 python -m venv .venv
 .venv\Scripts\activate        # Windows
 # source .venv/bin/activate   # Linux/macOS
-
 pip install -r requirements.txt
+python -m backend.app
 ```
 
-### Frontend
-
+**Frontend** (dans un second terminal)
 ```bash
 cd frontend
 npm install
-```
-
----
-
-## Démarrage
-
-### Méthode rapide (Windows)
-
-Double-cliquer sur `start.bat` — ouvre le backend Flask et le serveur Vite dans deux terminaux séparés.
-
-### Méthode manuelle
-
-```bash
-# Terminal 1 — backend
-python -m backend.app
-
-# Terminal 2 — frontend
-cd frontend
 npm run dev
 ```
 
@@ -154,22 +111,24 @@ npm run dev
 | Frontend | http://localhost:5173 |
 | API Flask | http://localhost:5000 |
 
+> **Windows** : double-cliquer sur `start.bat` pour ouvrir les deux terminaux automatiquement.
+
 ---
 
-## Entraînement du modèle
+## Entraînement
 
-### Via l'interface
+### Via l'interface web
 
-Aller dans l'onglet **Setup**, uploader un dataset ZIP structuré comme suit, puis lancer l'entraînement.
+Aller dans l'onglet **Setup**, uploader un dataset ZIP, puis cliquer sur **Lancer**.
 
 ### Via la CLI
 
 ```bash
 python pipeline/train.py     # Entraîne et sauvegarde dans models/
-python pipeline/evaluate.py  # Génère le rapport + la matrice de confusion
+python pipeline/evaluate.py  # Génère rapport + matrice de confusion
 ```
 
-### Format du dataset attendu
+### Format du dataset
 
 ```
 dataset.zip
@@ -182,7 +141,35 @@ dataset.zip
     └── trash/
 ```
 
-Formats d'image acceptés : `.jpg`, `.jpeg`, `.png`
+Formats acceptés : `.jpg`, `.jpeg`, `.png`
+
+---
+
+## Structure du projet
+
+```
+Wastenet/
+├── backend/          # API Flask
+│   ├── app.py        # Routes REST
+│   ├── model.py      # WasteNet + Classifier
+│   ├── sorter.py     # Logique recyclable/non-recyclable
+│   ├── trainer.py    # Entraînement en arrière-plan
+│   └── history.py    # Persistance de l'historique
+├── frontend/         # Interface React + TypeScript
+│   └── src/
+│       ├── pages/    # Analyze, Stats, History, Setup
+│       └── components/
+├── pipeline/         # Scripts standalone
+│   ├── train.py
+│   ├── evaluate.py
+│   └── run_pipeline.py
+├── models/           # Poids entraînés (wastenet.pth, class_to_idx.pth)
+├── results/          # Rapport d'évaluation
+├── tests/            # Tests pytest
+├── Dockerfile
+├── docker-compose.yml
+└── requirements.txt
+```
 
 ---
 
@@ -191,15 +178,15 @@ Formats d'image acceptés : `.jpg`, `.jpeg`, `.png`
 | Méthode | Endpoint | Description |
 |---------|----------|-------------|
 | POST | `/api/predict` | Classifie une image (fichier ou chemin) |
-| POST | `/api/gradcam` | Retourne l'image GradCAM |
+| POST | `/api/gradcam` | Retourne la carte GradCAM |
 | GET | `/api/stats` | Rapport de classification |
 | GET | `/api/history` | Historique des prédictions |
 | DELETE | `/api/history` | Efface l'historique |
 | GET | `/api/confusion-matrix` | Image de la matrice de confusion |
 | GET | `/api/augmentation-preview` | Prévisualisation des augmentations |
-| GET | `/api/training-history` | Courbes loss/accuracy par époque |
-| GET | `/api/model/status` | Indique si un modèle est disponible |
-| POST | `/api/train` | Lance l'entraînement en arrière-plan |
+| GET | `/api/training-history` | Courbes loss/accuracy |
+| GET | `/api/model/status` | Statut du modèle |
+| POST | `/api/train` | Lance l'entraînement |
 | GET | `/api/train/status` | Progression de l'entraînement |
 | POST | `/api/dataset/upload` | Remplace le dataset via ZIP |
 | GET | `/api/dataset-images` | Liste les images du dataset |
@@ -218,9 +205,9 @@ pytest tests/
 
 | Classe | Recyclable |
 |--------|-----------|
-| cardboard | Oui |
-| glass | Oui |
-| metal | Oui |
-| paper | Oui |
-| plastic | Oui |
-| trash | Non |
+| Cardboard | ✅ |
+| Glass | ✅ |
+| Metal | ✅ |
+| Paper | ✅ |
+| Plastic | ✅ |
+| Trash | ❌ |
