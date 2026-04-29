@@ -1,3 +1,12 @@
+---
+title: Wastenet
+emoji: ♻️
+colorFrom: green
+colorTo: blue
+sdk: docker
+pinned: false
+---
+
 # Sorted Waste — Tri intelligent des déchets par IA
 
 Application web de classification automatique de déchets par réseau de neurones convolutif (CNN), avec interface React et API Flask.
