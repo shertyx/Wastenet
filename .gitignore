@@ -2,13 +2,13 @@
 __pycache__/
 *.pyc
 data/
-models/*.pth
 results/
 history.json
 frontend/node_modules/
 frontend/dist/
 .superpowers/
 *.pth
+!models/*.pth
 *.log
 *.zip
 dataclean/
