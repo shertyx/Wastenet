@@ -11,7 +11,9 @@ frontend/.vite/
 
 # Data (mount via volumes locally)
 data/
-results/
+results/*
+!results/cnn_evaluation.txt
+!results/cnn_confusion_matrix.png
 history.json
 
 # Git
